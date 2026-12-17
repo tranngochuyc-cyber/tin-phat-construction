@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://tranngochuyc-cyber.github.io/tin-phat-construction/sitemap.xml
