@@ -1,4 +1,4 @@
-/* tin-phat.js — Chuẩn hóa link khi mở trực tiếp file:// + Lightbox thư viện ảnh dự án */
+/* tin-phat.js — Chuẩn hóa link khi mở trực tiếp file://, menu, form soạn tin nhắn, lightbox thư viện ảnh dự án */
 (function () {
   'use strict';
 
@@ -19,6 +19,50 @@
       }
     });
   }
+
+  // Trang 404 có thẻ <base>: giữ liên kết "bỏ qua" ở đúng trang đang mở
+  var skip = document.querySelector('a.skip');
+  if (skip && document.querySelector('base')) skip.href = window.location.pathname + window.location.search + skip.getAttribute('href');
+
+  // Menu di động: nhãn nút đổi theo trạng thái; chạm ra ngoài hoặc xoay ngang sang desktop thì đóng
+  var burger = document.querySelector('.burger');
+  if (burger) {
+    new MutationObserver(function () {
+      burger.setAttribute('aria-label', burger.getAttribute('aria-expanded') === 'true' ? 'Đóng menu' : 'Mở menu');
+    }).observe(burger, { attributes: true, attributeFilter: ['aria-expanded'] });
+    window.matchMedia('(min-width:1181px)').addEventListener('change', function (e) {
+      if (e.matches && document.body.classList.contains('nav-open')) burger.click();
+    });
+  }
+
+  // Form chưa có nơi nhận (data-endpoint trống): soạn sẵn tin nhắn để khách tự gửi. Chạy trước app.js (capture).
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target;
+    if (!f.matches('form[data-form-lien-he]') || f.getAttribute('data-endpoint')) return;
+    var v = function (n) { return f.elements[n] ? f.elements[n].value.trim() : ''; };
+    var so = v('dien_thoai').replace(/[\s.\-()]/g, '');
+    var bao = f.querySelector('.form-bao');
+    var noi = function (chu, cls) { bao.textContent = chu; bao.className = 'form-bao ' + cls; };
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    if (!v('ho_ten')) { noi('Vui lòng nhập họ tên.', 'loi'); f.elements.ho_ten.focus(); return; }
+    if (!/^(0|\+84)\d{9}$/.test(so)) { noi('Số điện thoại chưa đúng (10 số, bắt đầu bằng 0 hoặc +84).', 'loi'); f.elements.dien_thoai.focus(); return; }
+    var goi = document.querySelector('.hd__cta');
+    var hotline = goi ? goi.getAttribute('href').slice(4) : '';
+    var hien = goi ? goi.textContent.replace(/[^\d.]/g, '').replace(/^\.+|\.+$/g, '') : '';
+    var tin = 'Chào Tín Phát, tôi là ' + v('ho_ten') + ', SĐT ' + v('dien_thoai') +
+      (v('email') ? ', email ' + v('email') : '') + '. ' + (v('nhu_cau') ? 'Nhu cầu: ' + v('nhu_cau') : 'Tôi muốn được tư vấn và hẹn khảo sát.');
+    if (window.matchMedia('(pointer:coarse)').matches) {
+      noi('Đang mở ứng dụng tin nhắn. Bấm gửi trong ứng dụng để hoàn tất. Nếu không mở được, gọi hotline ' + hien + '.', 'ok');
+      window.location.href = 'sms:' + hotline + '?&body=' + encodeURIComponent(tin);
+      return;
+    }
+    var hong = function () { noi('Không chép được tự động. Vui lòng gọi hotline ' + hien + '.', 'loi'); };
+    if (!navigator.clipboard) { hong(); return; }
+    navigator.clipboard.writeText(tin).then(function () {
+      noi('Đã chép nội dung, chưa gửi đi. Dán vào tin nhắn gửi hotline ' + hien + ', hoặc gọi trực tiếp.', 'ok');
+    }, hong);
+  }, true);
 
   var figs = Array.prototype.slice.call(document.querySelectorAll('.da-gallery .da-fig'));
   if (!figs.length) return;
@@ -78,11 +122,13 @@
     lastFocus = trigger || document.activeElement;
     show(i);
     lb.hidden = false;
+    document.documentElement.classList.add('khoa-cuon');
     closeBtn.focus();
   }
 
   function closeLb() {
     lb.hidden = true;
+    document.documentElement.classList.remove('khoa-cuon');
     if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
   }
 
@@ -106,5 +152,22 @@
     if (e.key === 'Escape') closeLb();
     else if (e.key === 'ArrowLeft') show(idx - 1);
     else if (e.key === 'ArrowRight') show(idx + 1);
+    else if (e.key === 'Tab') { // giữ tiêu điểm trong khung ảnh
+      var nut = [closeBtn, prevBtn, nextBtn], k = nut.indexOf(document.activeElement);
+      e.preventDefault();
+      nut[(k + (e.shiftKey ? nut.length - 1 : 1)) % nut.length].focus();
+    }
+  });
+
+  // Vuốt ngang trên điện thoại
+  var x0 = null, y0 = null;
+  lb.addEventListener('touchstart', function (e) {
+    x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY;
+  }, { passive: true });
+  lb.addEventListener('touchend', function (e) {
+    if (x0 === null) return;
+    var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) show(idx + (dx < 0 ? 1 : -1));
+    x0 = null;
   });
 })();

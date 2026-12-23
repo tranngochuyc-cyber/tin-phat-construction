@@ -79,7 +79,8 @@
       var url = f.getAttribute('data-endpoint');
       if (!url) { say(f.getAttribute('data-mau-thu') || 'Biểu mẫu đang ở chế độ mẫu thử: chưa kết nối nơi nhận. Vui lòng gọi hotline.', 'loi'); return; }
       say('Đang gửi…');
-      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
+      // Gửi dạng form (x-www-form-urlencoded) để là "simple request": không có preflight OPTIONS, thứ Google Apps Script không trả lời được.
+      fetch(url, { method: 'POST', headers: { 'Accept': 'application/json' }, body: new URLSearchParams(d) })
         .then(function (r) { if (!r.ok) throw new Error(r.status); f.reset(); say(f.getAttribute('data-cam-on') || 'Đã gửi. Cảm ơn bạn.', 'ok'); })
         .catch(function () { say('Chưa gửi được. Vui lòng gọi hotline hoặc thử lại.', 'loi'); });
     });
