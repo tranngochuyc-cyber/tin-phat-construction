@@ -239,6 +239,7 @@
 /* Form */
 .form-ghi{opacity:1;color:var(--tp-sub)}
 .form-bao:empty{display:none}
+.an-bay{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 
 /* Chân trang */
 .ft__grid{grid-template-columns:1.5fr 1.3fr 1fr .9fr}
